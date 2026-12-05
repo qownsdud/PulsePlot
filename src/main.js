@@ -1092,6 +1092,8 @@ function initAutoUpdater() {
         aboutStatusEl.textContent = 'Installing update and restarting...';
       } else if (state.status === 'error') {
         btnCheckUpdatesEl.disabled = false;
+        aboutStatusEl.classList.remove('hidden');
+        aboutStatusEl.textContent = state.error ? `Update check failed: ${state.error}` : 'Update check failed.';
       }
     }
 

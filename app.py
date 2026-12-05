@@ -130,6 +130,8 @@ def start_check_updates():
     state = _get_update_state()
     if state["status"] in ("checking", "downloading", "installing"):
         return
+    # Set checking state synchronously before starting worker so UI polling does not stop prematurely
+    _set_update_state(status="checking", current_version=get_app_version(), error=None)
     threading.Thread(target=check_for_updates_worker, daemon=True).start()
 
 
