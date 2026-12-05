@@ -1,7 +1,7 @@
 ﻿VSVersionInfo(
   ffi=FixedFileInfo(
-    filevers=(1, 0, 1, 0),
-    prodvers=(1, 0, 1, 0),
+    filevers=(1, 0, 2, 0),
+    prodvers=(1, 0, 2, 0),
     mask=0x3f,
     flags=0x0,
     OS=0x40004,
@@ -17,12 +17,12 @@
           [
             StringStruct(u'CompanyName', u'PulsePlot'),
             StringStruct(u'FileDescription', u'PulsePlot - Real-time Crypto Chart & Technical Analysis'),
-            StringStruct(u'FileVersion', u'1.0.1.0'),
+            StringStruct(u'FileVersion', u'1.0.2.0'),
             StringStruct(u'InternalName', u'PulsePlot'),
             StringStruct(u'LegalCopyright', u'Copyright (C) 2026 PulsePlot'),
             StringStruct(u'OriginalFilename', u'PulsePlot.exe'),
             StringStruct(u'ProductName', u'PulsePlot'),
-            StringStruct(u'ProductVersion', u'1.0.1'),
+            StringStruct(u'ProductVersion', u'1.0.2'),
           ]
         )
       ]
