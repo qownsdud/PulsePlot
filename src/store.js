@@ -69,6 +69,14 @@ function saveJson(key, value) {
   }
 }
 
+export function resolveThemeColor(color, theme = 'dark') {
+  if (!color) return theme === 'light' ? '#000000' : '#ffffff';
+  const lower = String(color).trim().toLowerCase();
+  if (theme === 'light' && (lower === '#ffffff' || lower === '#fff')) return '#000000';
+  if (theme !== 'light' && (lower === '#000000' || lower === '#000')) return '#ffffff';
+  return color;
+}
+
 class AppStore {
   constructor() {
     const savedSettings = loadJson(STORAGE_KEY_SETTINGS, {});
@@ -200,6 +208,13 @@ class AppStore {
       if (curDef === '#ffffff' || curDef === '#000000' || curDef === '#2962ff' || !curDef) {
         this.settings.defaultColor = value === 'light' ? '#000000' : '#ffffff';
       }
+      if (this.settings.toolColors) {
+        const nextToolColors = {};
+        for (const [k, c] of Object.entries(this.settings.toolColors)) {
+          nextToolColors[k] = resolveThemeColor(c, value);
+        }
+        this.settings.toolColors = nextToolColors;
+      }
     }
     this.saveSettings();
     this.emit();
@@ -207,10 +222,10 @@ class AppStore {
 
   getToolColor(tool = null) {
     const t = tool || this.activeTool;
-    if (t && t !== 'cursor' && this.settings.toolColors?.[t]) {
-      return this.settings.toolColors[t];
-    }
-    return this.settings.defaultColor || (this.settings.theme === 'light' ? '#000000' : '#ffffff');
+    const raw = (t && t !== 'cursor' && this.settings.toolColors?.[t])
+      ? this.settings.toolColors[t]
+      : (this.settings.defaultColor || (this.settings.theme === 'light' ? '#000000' : '#ffffff'));
+    return resolveThemeColor(raw, this.settings.theme);
   }
 
   setToolColor(tool, color) {

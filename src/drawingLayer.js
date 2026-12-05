@@ -1,6 +1,6 @@
 // High-DPI Interactive Canvas Drawing Layer synced to Lightweight Charts v5
 
-import { store, createId, TIMEFRAME_MAP, formatDisplayPrice } from './store.js';
+import { store, createId, TIMEFRAME_MAP, formatDisplayPrice, resolveThemeColor } from './store.js';
 import { setChartCursor, isOverUiOverlay } from './customCursor.js';
 
 const FIB_LEVELS = [
@@ -1667,17 +1667,18 @@ export class DrawingLayer {
     ctx.restore();
   }
 
-  _drawHlinePriceTag(ctx, price, color, plotWidth, totalWidth, plotHeight) {
+  _drawHlinePriceTag(ctx, price, rawColor, plotWidth, totalWidth, plotHeight) {
     const y = this.priceToY(price);
     if (y === null || y < 0 || y > plotHeight) return;
+    const color = resolveThemeColor(rawColor || '#2962ff', store.settings.theme);
     const label = formatPrice(price, this.pane.pricePrecision);
     const tagW = totalWidth - plotWidth;
     const tagH = 18;
 
     ctx.save();
-    ctx.fillStyle = color || '#2962ff';
+    ctx.fillStyle = color;
     ctx.fillRect(plotWidth, y - tagH / 2, tagW, tagH);
-    ctx.fillStyle = '#ffffff';
+    ctx.fillStyle = color.toLowerCase() === '#ffffff' ? '#131722' : '#ffffff';
     ctx.font = '600 11px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -1692,7 +1693,7 @@ export class DrawingLayer {
   }
 
   _drawItem(ctx, d, selected, plotWidth, isDraft = false) {
-    const color = d.color || '#2962ff';
+    const color = resolveThemeColor(d.color || '#2962ff', store.settings.theme);
     const lw = d.lineWidth || 2;
 
     if (d.type === 'hline') {
