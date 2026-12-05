@@ -218,6 +218,84 @@ def apply_windows_icon():
         pass
 
 
+def fit_window_to_screen_windows():
+    """Ensure the native Windows window fits inside the monitor work area and is centered."""
+    if sys.platform != "win32":
+        return
+    try:
+        hwnd = _find_own_hwnd_windows()
+        if not hwnd:
+            return
+
+        class _RECT(ctypes.Structure):
+            _fields_ = [
+                ("left", ctypes.c_long),
+                ("top", ctypes.c_long),
+                ("right", ctypes.c_long),
+                ("bottom", ctypes.c_long),
+            ]
+
+        class _MONITORINFO(ctypes.Structure):
+            _fields_ = [
+                ("cbSize", ctypes.c_ulong),
+                ("rcMonitor", _RECT),
+                ("rcWork", _RECT),
+                ("dwFlags", ctypes.c_ulong),
+            ]
+
+        user32 = ctypes.windll.user32
+        user32.MonitorFromWindow.argtypes = [ctypes.c_void_p, ctypes.c_ulong]
+        user32.MonitorFromWindow.restype = ctypes.c_void_p
+        user32.GetMonitorInfoW.argtypes = [ctypes.c_void_p, ctypes.POINTER(_MONITORINFO)]
+        user32.GetMonitorInfoW.restype = ctypes.c_bool
+        user32.GetWindowRect.argtypes = [ctypes.c_void_p, ctypes.POINTER(_RECT)]
+        user32.GetWindowRect.restype = ctypes.c_bool
+        user32.SetWindowPos.argtypes = [
+            ctypes.c_void_p,
+            ctypes.c_void_p,
+            ctypes.c_int,
+            ctypes.c_int,
+            ctypes.c_int,
+            ctypes.c_int,
+            ctypes.c_uint,
+        ]
+        user32.SetWindowPos.restype = ctypes.c_bool
+
+        MONITOR_DEFAULTTOPRIMARY = 1
+        hmon = user32.MonitorFromWindow(hwnd, MONITOR_DEFAULTTOPRIMARY)
+        if not hmon:
+            return
+
+        mi = _MONITORINFO()
+        mi.cbSize = ctypes.sizeof(_MONITORINFO)
+        if not user32.GetMonitorInfoW(hmon, ctypes.byref(mi)):
+            return
+
+        rect = _RECT()
+        if not user32.GetWindowRect(hwnd, ctypes.byref(rect)):
+            return
+
+        work = mi.rcWork
+        work_w = max(640, work.right - work.left)
+        work_h = max(480, work.bottom - work.top)
+
+        cur_w = max(640, rect.right - rect.left)
+        cur_h = max(480, rect.bottom - rect.top)
+
+        # Clamp size to fit comfortably inside the monitor's usable work area
+        target_w = min(cur_w, max(640, work_w - 32))
+        target_h = min(cur_h, max(480, work_h - 32))
+
+        target_x = work.left + max(0, (work_w - target_w) // 2)
+        target_y = work.top + max(0, (work_h - target_h) // 2)
+
+        SWP_NOZORDER = 0x0004
+        SWP_NOACTIVATE = 0x0010
+        user32.SetWindowPos(hwnd, None, target_x, target_y, target_w, target_h, SWP_NOZORDER | SWP_NOACTIVATE)
+    except Exception:
+        pass
+
+
 def main():
     if sys.platform == "win32":
         try:
@@ -233,17 +311,36 @@ def main():
     url = f"http://{HOST}:{port}/"
     storage_path = acquire_storage_dir()
 
+    init_w, init_h = 1280, 800
+    init_x, init_y = None, None
+    min_w, min_h = 800, 520
+    try:
+        screens = webview.screens
+        if screens:
+            s = screens[0]
+            init_w = min(1360, max(720, int(s.width * 0.85)))
+            init_h = min(860, max(520, int(s.height * 0.85)))
+            min_w = min(900, int(s.width * 0.7))
+            min_h = min(560, int(s.height * 0.7))
+            init_x = max(0, (s.width - init_w) // 2)
+            init_y = max(0, (s.height - init_h) // 2)
+    except Exception:
+        pass
+
     window = webview.create_window(
         title=WINDOW_TITLE,
         url=url,
-        width=1440,
-        height=900,
-        min_size=(960, 600),
+        width=init_w,
+        height=init_h,
+        x=init_x,
+        y=init_y,
+        min_size=(min_w, min_h),
         background_color="#131722",
         js_api=DesktopApi(),
     )
 
     def on_shown():
+        fit_window_to_screen_windows()
         apply_windows_titlebar_theme("dark")
         apply_windows_icon()
 
