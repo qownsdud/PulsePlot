@@ -7,6 +7,7 @@
   --bg-hover: #2a2e39;
   --border: #2a2e39;
   --border-strong: #363a45;
+  --window-bezel: #3b4150;
   --text: #d1d4dc;
   --text-strong: #ffffff;
   --text-muted: #787b86;
@@ -28,6 +29,7 @@
   --bg-hover: #e6e9f2;
   --border: #e0e3eb;
   --border-strong: #cbd1de;
+  --window-bezel: #c2c8d6;
   --text: #131722;
   --text-strong: #000000;
   --text-muted: #6a6d78;
@@ -71,6 +73,13 @@ html, body, #app {
 #app {
   display: flex;
   flex-direction: column;
+  border: 1px solid var(--window-bezel);
+  border-radius: 4px;
+}
+
+body.window-maximized #app {
+  border: none;
+  border-radius: 0;
 }
 
 /* ===== Top Header Bar ===== */

@@ -20,6 +20,8 @@ GITHUB_REPO = "qownsdud/PulsePlot"
 _lock_file_handle = None
 _window_icons = []
 _main_window = None
+_current_theme = "dark"
+_last_is_maximized = None
 _update_lock = threading.Lock()
 _update_state = {
     "status": "idle",
@@ -274,17 +276,36 @@ def _find_own_hwnd_windows():
     return found[0]
 
 
+def _sync_frontend_maximized_state(is_maximized: bool):
+    if _main_window is None:
+        return
+    try:
+        flag = "true" if is_maximized else "false"
+        _main_window.evaluate_js(
+            f"document.body && document.body.classList.toggle('window-maximized', {flag});"
+        )
+    except Exception:
+        pass
+
+
 def apply_windows_titlebar_theme(theme: str):
-    """Sync this window's native Windows 10/11 title bar color with app Dark/Light theme."""
+    """Sync this window's native Windows 10/11 title bar, bezel, and maximized corners with app theme."""
+    global _current_theme, _last_is_maximized
+    _current_theme = "light" if theme == "light" else "dark"
+
     if sys.platform != "win32":
         return
     try:
         dwmapi = ctypes.windll.dwmapi
+        user32 = ctypes.windll.user32
         hwnd = _find_own_hwnd_windows()
         if not hwnd:
             return
 
-        is_light = theme == "light"
+        is_light = _current_theme == "light"
+        is_maximized = bool(user32.IsZoomed(hwnd))
+        _last_is_maximized = is_maximized
+
         dark_mode = ctypes.c_int(0 if is_light else 1)
         dwmapi.DwmSetWindowAttribute(hwnd, 20, ctypes.byref(dark_mode), ctypes.sizeof(dark_mode))
         dwmapi.DwmSetWindowAttribute(hwnd, 19, ctypes.byref(dark_mode), ctypes.sizeof(dark_mode))
@@ -294,6 +315,21 @@ def apply_windows_titlebar_theme(theme: str):
         text_color = ctypes.c_int(0x00221713 if is_light else 0x00DCD4D1)
         dwmapi.DwmSetWindowAttribute(hwnd, 35, ctypes.byref(caption_color), ctypes.sizeof(caption_color))
         dwmapi.DwmSetWindowAttribute(hwnd, 36, ctypes.byref(text_color), ctypes.sizeof(text_color))
+
+        # DWMWA_WINDOW_CORNER_PREFERENCE (33): let DWM handle maximized corners naturally (0),
+        # and use slight corner rounding (DWMWCP_ROUNDSMALL = 3) in normal windowed mode.
+        corner_pref = ctypes.c_int(0 if is_maximized else 3)
+        dwmapi.DwmSetWindowAttribute(hwnd, 33, ctypes.byref(corner_pref), ctypes.sizeof(corner_pref))
+
+        # DWMWA_BORDER_COLOR (34): match caption color when maximized so left/right/top edges
+        # never show a bright 1px gap or default border; use thin bezel color in windowed mode.
+        if is_maximized:
+            border_color = ctypes.c_uint(0x00FDF9F8 if is_light else 0x002D221E)
+        else:
+            border_color = ctypes.c_uint(0x00C9BCB6 if is_light else 0x00574943)
+        dwmapi.DwmSetWindowAttribute(hwnd, 34, ctypes.byref(border_color), ctypes.sizeof(border_color))
+
+        _sync_frontend_maximized_state(is_maximized)
     except Exception:
         pass
 
@@ -531,13 +567,29 @@ def main():
 
     _main_window = window
 
+    def on_window_state_changed(*_args):
+        if sys.platform != "win32":
+            return
+        try:
+            hwnd = _find_own_hwnd_windows()
+            if not hwnd:
+                return
+            is_max = bool(ctypes.windll.user32.IsZoomed(hwnd))
+            if is_max != _last_is_maximized:
+                apply_windows_titlebar_theme(_current_theme)
+        except Exception:
+            pass
+
     def on_shown():
         fit_window_to_screen_windows()
-        apply_windows_titlebar_theme("dark")
+        apply_windows_titlebar_theme(_current_theme)
         apply_windows_icon()
         threading.Timer(1.5, start_check_updates).start()
 
     window.events.shown += on_shown
+    window.events.maximized += on_window_state_changed
+    window.events.restored += on_window_state_changed
+    window.events.resized += on_window_state_changed
 
     try:
         webview.start(private_mode=False, storage_path=storage_path)
