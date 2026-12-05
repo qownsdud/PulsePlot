@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PulsePlot</title>
+  <link rel="icon" type="image/png" href="./assets/pulseplot.png" />
+  <link rel="preconnect" href="https://data-api.binance.vision" crossorigin />
+  <link rel="dns-prefetch" href="https://data-stream.binance.vision" />
+  <link rel="stylesheet" href="./styles.css" />
+  <script src="./vendor/lightweight-charts.standalone.production.js"></script>
+</head>
+<body>
+  <div id="app">
+    <!-- Top Header Toolbar -->
+    <header class="top-bar">
+      <div class="top-group symbol-group">
+        <span id="ws-dot" class="ws-dot connecting" title="Connecting..."></span>
+        <button id="symbol-picker-btn" class="symbol-picker-btn" title="Change Symbol (Click to search)">
+          <span id="symbol-name" class="symbol-name">BTCUSDT</span>
+          <span id="exchange-badge" class="exchange-badge">BINANCE</span>
+          <svg class="symbol-chevron" viewBox="0 0 12 12" width="11" height="11"><path d="M2.5 4.2L6 7.8l3.5-3.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <span id="ticker-price" class="ticker-price">-</span>
+        <span id="ticker-change" class="ticker-change">-</span>
+        <span id="ticker-range" class="ticker-range"></span>
+      </div>
+
+      <div class="top-sep"></div>
+
+      <!-- Timeframe Selector -->
+      <div id="tf-bar" class="top-group tf-bar"></div>
+
+      <div class="top-sep"></div>
+
+      <!-- Indicators -->
+      <div class="top-group ind-group">
+        <button id="btn-ind-vol" class="top-btn" title="Toggle Volume">Volume</button>
+        <button id="btn-ind-rsi" class="top-btn" title="Toggle RSI (14)">RSI</button>
+      </div>
+
+      <div class="top-spacer"></div>
+
+      <!-- Layout Split Selector -->
+      <div id="layout-bar" class="top-group layout-bar" title="Split Layout">
+        <button class="icon-btn" data-layout="1" title="Single Chart">
+          <svg viewBox="0 0 18 18" width="16" height="16"><rect x="2" y="2" width="14" height="14" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+        </button>
+        <button class="icon-btn" data-layout="2h" title="2 Panes (Left / Right)">
+          <svg viewBox="0 0 18 18" width="16" height="16"><rect x="2" y="2" width="14" height="14" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/><line x1="9" y1="2" x2="9" y2="16" stroke="currentColor" stroke-width="1.5"/></svg>
+        </button>
+        <button class="icon-btn" data-layout="2v" title="2 Panes (Top / Bottom)">
+          <svg viewBox="0 0 18 18" width="16" height="16"><rect x="2" y="2" width="14" height="14" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/><line x1="2" y1="9" x2="16" y2="9" stroke="currentColor" stroke-width="1.5"/></svg>
+        </button>
+        <button class="icon-btn" data-layout="4" title="4 Panes (2×2)">
+          <svg viewBox="0 0 18 18" width="16" height="16"><rect x="2" y="2" width="14" height="14" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/><line x1="9" y1="2" x2="9" y2="16" stroke="currentColor" stroke-width="1.5"/><line x1="2" y1="9" x2="16" y2="9" stroke="currentColor" stroke-width="1.5"/></svg>
+        </button>
+      </div>
+
+      <div class="top-sep"></div>
+
+      <!-- Sync, Scale, Theme & Currency Controls -->
+      <div class="top-group right-controls">
+        <button id="btn-grid" class="icon-btn" title="Toggle Chart Grid">
+          <svg viewBox="0 0 18 18" width="15" height="15">
+            <rect x="2" y="2" width="14" height="14" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.3"/>
+            <line x1="6.7" y1="2" x2="6.7" y2="16" stroke="currentColor" stroke-width="1.2"/>
+            <line x1="11.3" y1="2" x2="11.3" y2="16" stroke="currentColor" stroke-width="1.2"/>
+            <line x1="2" y1="6.7" x2="16" y2="6.7" stroke="currentColor" stroke-width="1.2"/>
+            <line x1="2" y1="11.3" x2="16" y2="11.3" stroke="currentColor" stroke-width="1.2"/>
+          </svg>
+        </button>
+        <button id="btn-theme" class="icon-btn" title="Toggle Dark / Light Mode"></button>
+        <button id="btn-about" class="icon-btn" title="About & Licenses">
+          <svg viewBox="0 0 18 18" width="15" height="15">
+            <circle cx="9" cy="9" r="7" fill="none" stroke="currentColor" stroke-width="1.4"/>
+            <line x1="9" y1="8" x2="9" y2="12.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+            <circle cx="9" cy="5.5" r="0.9" fill="currentColor"/>
+          </svg>
+        </button>
+        <div class="top-sep"></div>
+        <button id="btn-sync" class="top-btn" title="Sync Crosshair Across Panes">Sync</button>
+        <button id="btn-log" class="top-btn" title="Toggle Logarithmic Scale">Log</button>
+        <button id="btn-fit" class="top-btn" title="Auto Scale & Scroll to Latest">Auto</button>
+        <div class="currency-header-wrap">
+          <button id="btn-currency" class="top-currency-btn" title="Select display currency">
+            <span id="currency-label">USDT</span>
+            <svg viewBox="0 0 12 12" width="10" height="10"><path d="M2.5 4.2L6 7.8l3.5-3.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <div id="currency-popup" class="currency-popup header-currency-popup hidden"></div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <div class="workspace">
+      <!-- Left Drawing Toolbar -->
+      <aside id="drawing-toolbar" class="left-toolbar">
+        <button class="tool-btn" data-tool="cursor" title="Cursor — Drag to Pan, Ctrl+Drag to Box Select (V or Esc)">
+          <svg viewBox="0 0 24 24" width="18" height="18"><path d="M5 3l14 9-6.5 1.5L9 20z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>
+        </button>
+
+        <button class="tool-btn" data-tool="brush" title="Brush (B)">
+          <svg viewBox="0 0 24 24" width="18" height="18"><path d="M18.5 3.5a2.1 2.1 0 0 1 3 3L10 18l-5 1.5L6.5 14.5z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>
+        </button>
+
+        <div class="tool-sep"></div>
+
+        <!-- Grouped: Trendline / Polyline / Horizontal Line -->
+        <button class="tool-btn has-popup" data-group="lines" title="Lines (Trendline / Polyline / Horizontal Line)">
+          <span class="tool-icon-slot"></span>
+          <span class="tool-caret"></span>
+        </button>
+
+        <!-- Grouped: Parallel Channel / Horizontal Channel -->
+        <button class="tool-btn has-popup" data-group="channels" title="Parallel Channels (Parallel / Horizontal)">
+          <span class="tool-icon-slot"></span>
+          <span class="tool-caret"></span>
+        </button>
+
+        <button class="tool-btn" data-tool="fib" title="Fib Retracement (F)">
+          <svg viewBox="0 0 24 24" width="18" height="18">
+            <line x1="3" y1="5" x2="21" y2="5" stroke="currentColor" stroke-width="1.6"/>
+            <line x1="3" y1="10" x2="21" y2="10" stroke="currentColor" stroke-width="1.2" stroke-dasharray="2 2"/>
+            <line x1="3" y1="14" x2="21" y2="14" stroke="currentColor" stroke-width="1.4"/>
+            <line x1="3" y1="19" x2="21" y2="19" stroke="currentColor" stroke-width="1.6"/>
+          </svg>
+        </button>
+
+        <!-- Grouped: Long / Short Position -->
+        <button class="tool-btn has-popup" data-group="positions" title="Position Risk/Reward (Long / Short)">
+          <span class="tool-icon-slot"></span>
+          <span class="tool-caret"></span>
+        </button>
+
+        <button class="tool-btn" data-tool="circle" title="Circle (C)">
+          <svg viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="7.5" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>
+        </button>
+
+        <div class="tool-sep"></div>
+
+        <!-- Default Color Picker & Width -->
+        <label class="tool-btn color-tool-btn" title="Default Drawing Color">
+          <input type="color" id="default-color-input" />
+          <span id="default-color-ring" class="default-color-ring"></span>
+        </label>
+
+        <button id="btn-default-width" class="tool-btn width-tool-btn has-popup" title="Line Width (Click to choose px)">
+          <span id="default-width-label">2px</span>
+          <span class="tool-caret"></span>
+        </button>
+
+        <div class="tool-sep"></div>
+
+        <button id="btn-magnet" class="tool-btn" title="Magnet Mode (Snap to OHLC, M)">
+          <svg viewBox="0 0 24 24" width="18" height="18"><path d="M6 5v7a6 6 0 0 0 12 0V5h-3v7a3 3 0 0 1-6 0V5z" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>
+        </button>
+
+        <button id="btn-draw-visible" class="tool-btn" title="Show / Hide All Drawings">
+          <svg viewBox="0 0 24 24" width="18" height="18"><path d="M2 12s3.8-6.5 10-6.5S22 12 22 12s-3.8 6.5-10 6.5S2 12 2 12z" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="12" r="2.8" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
+        </button>
+
+        <button id="btn-undo" class="tool-btn" title="Undo (Ctrl+Z)">
+          <svg viewBox="0 0 24 24" width="18" height="18"><path d="M9 14L4 9l5-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 9h10a5 5 0 0 1 0 10h-3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        </button>
+
+        <button id="btn-clear-all" class="tool-btn danger" title="Clear All Drawings">
+          <svg viewBox="0 0 24 24" width="18" height="18"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+      </aside>
+
+      <!-- Tool Group Flyout Popup -->
+      <div id="tool-flyout" class="tool-flyout hidden"></div>
+
+      <!-- Main Chart Container -->
+      <main class="chart-stage">
+        <div id="drawing-prop-bar" class="drawing-prop-bar hidden"></div>
+        <div id="chart-grid" class="chart-grid layout-1"></div>
+      </main>
+    </div>
+
+    <!-- Symbol Search Modal -->
+    <div id="symbol-modal" class="symbol-modal hidden">
+      <div class="symbol-modal-backdrop" id="symbol-modal-backdrop"></div>
+      <div class="symbol-modal-panel" role="dialog" aria-label="Symbol Search">
+        <div class="symbol-modal-header">
+          <span class="symbol-modal-title">Symbol Search</span>
+          <button id="symbol-modal-close" class="symbol-modal-close" title="Close (Esc)">✕</button>
+        </div>
+        <div class="symbol-search-wrap">
+          <svg class="search-icon" viewBox="0 0 20 20" width="16" height="16"><circle cx="9" cy="9" r="6" fill="none" stroke="currentColor" stroke-width="1.8"/><line x1="13.5" y1="13.5" x2="18" y2="18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+          <input id="symbol-search-input" type="text" placeholder="Search symbol (e.g. BTCUSDT, ETH, SOL, XRP)..." autocomplete="off" spellcheck="false" />
+        </div>
+        <div class="symbol-tabs" id="symbol-tabs">
+          <button class="symbol-tab active" data-cat="all">All</button>
+          <button class="symbol-tab" data-cat="crypto">Crypto (Binance)</button>
+          <button class="symbol-tab" data-cat="us">US Stocks</button>
+          <button class="symbol-tab" data-cat="kr">KR Stocks</button>
+        </div>
+        <div class="symbol-list-head">
+          <span>Symbol</span>
+          <span>Price / 24h</span>
+        </div>
+        <div id="symbol-list" class="symbol-list"></div>
+      </div>
+    </div>
+
+    <!-- About & Third-Party Licenses Modal -->
+    <div id="about-modal" class="symbol-modal hidden">
+      <div class="symbol-modal-backdrop" id="about-modal-backdrop"></div>
+      <div class="symbol-modal-panel about-modal-panel" role="dialog" aria-label="About and Licenses">
+        <div class="symbol-modal-header">
+          <span class="symbol-modal-title">About &amp; Open Source Licenses</span>
+          <button id="about-modal-close" class="symbol-modal-close" title="Close (Esc)">✕</button>
+        </div>
+        <div class="about-body">
+          <div class="about-section">
+            <div class="about-heading">PulsePlot</div>
+            <p class="about-text">High-performance multi-chart technical analysis desktop application with real-time WebSocket market data, split layouts, drawing tools, and local persistence.</p>
+          </div>
+          <div class="about-section">
+            <div class="about-heading">Charting Engine Attribution</div>
+            <p class="about-text">
+              This product includes <strong>TradingView Lightweight Charts™</strong> (v5.3.0), developed by TradingView, Inc.
+              (<a href="https://www.tradingview.com/" target="_blank" rel="noopener noreferrer">https://www.tradingview.com/</a>),
+              licensed under the <strong>Apache License, Version 2.0</strong>.
+            </p>
+          </div>
+          <div class="about-section">
+            <div class="about-heading">Market Data &amp; Exchange Rates</div>
+            <p class="about-text">
+              • Crypto Spot Market Data: Connected directly from client to global public endpoints
+              (<code>data-api.binance.vision</code> / <code>data-stream.binance.vision</code>).<br/>
+              • FX Conversion Rates: <a href="https://www.exchangerate-api.com" target="_blank" rel="noopener noreferrer">Rates By Exchange Rate API</a>.
+            </p>
+          </div>
+          <div class="about-section">
+            <div class="about-heading">Desktop Runtime</div>
+            <p class="about-text">
+              Powered by <strong>pywebview</strong> (BSD-3-Clause) using native OS WebView (Edge WebView2 on Windows / WebKitGTK on Linux). Full license texts are included in <code>THIRD_PARTY_LICENSES.txt</code>.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Custom GPU-accelerated cursor overlay (immune to Chromium viewport-edge cursor fallback) -->
+    <div id="custom-cursor" class="custom-cursor hidden" aria-hidden="true"></div>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

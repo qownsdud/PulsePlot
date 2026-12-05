@@ -1,0 +1,113 @@
+name: Build & Release PulsePlot
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Determine version
+        id: meta
+        shell: pwsh
+        run: |
+          if ($env:GITHUB_REF -like "refs/tags/v*") {
+            $ver = $env:GITHUB_REF -replace '^refs/tags/v', ''
+          } else {
+            $ver = (Get-Content VERSION -Raw).Trim()
+          }
+          echo "version=$ver" >> $env:GITHUB_OUTPUT
+
+      - name: Build PulsePlot.exe (PyInstaller)
+        shell: pwsh
+        run: |
+          python -m pip install --upgrade pip pywebview pyinstaller
+          python -m PyInstaller `
+            --noconfirm `
+            --clean `
+            --windowed `
+            --name "PulsePlot" `
+            --icon "assets\pulseplot.ico" `
+            --version-file "installer\windows\version_info.txt" `
+            --add-data "index.html;." `
+            --add-data "styles.css;." `
+            --add-data "THIRD_PARTY_LICENSES.txt;." `
+            --add-data "assets;assets" `
+            --add-data "src;src" `
+            --add-data "vendor;vendor" `
+            app.py
+
+      - name: Build Windows Installer (Inno Setup)
+        shell: pwsh
+        run: |
+          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup -y --no-progress
+          }
+          & $iscc "/DAppVersion=${{ steps.meta.outputs.version }}" "installer\windows\pulseplot.iss"
+
+      - name: Upload Windows Installer artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-installer
+          path: release/*.exe
+
+  build-ubuntu:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Determine version
+        id: meta
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            VER="${GITHUB_REF#refs/tags/v}"
+          else
+            VER="$(tr -d '[:space:]' < VERSION)"
+          fi
+          echo "version=$VER" >> "$GITHUB_OUTPUT"
+
+      - name: Build Ubuntu .deb package
+        run: |
+          chmod +x installer/linux/build_deb.sh
+          ./installer/linux/build_deb.sh "${{ steps.meta.outputs.version }}"
+
+      - name: Upload Ubuntu .deb artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ubuntu-deb
+          path: release/*.deb
+
+  publish-release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [build-windows, build-ubuntu]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: dist-release
+          merge-multiple: true
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            dist-release/*.exe
+            dist-release/*.deb
