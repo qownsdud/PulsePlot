@@ -44,8 +44,9 @@ def get_resource_dir() -> str:
 def get_app_version() -> str:
     version_path = os.path.join(get_resource_dir(), "VERSION")
     try:
-        with open(version_path, "r", encoding="utf-8") as f:
-            v = f.read().strip().lstrip("vV")
+        with open(version_path, "r", encoding="utf-8-sig") as f:
+            v = f.read().strip().lstrip("\ufeffvV")
+            v = v.encode("ascii", "ignore").decode("ascii").strip()
             if v:
                 return v
     except Exception:
