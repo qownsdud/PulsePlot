@@ -1,7 +1,7 @@
 // High-DPI Interactive Canvas Drawing Layer synced to Lightweight Charts v5
 
 import { store, createId, TIMEFRAME_MAP, formatDisplayPrice } from './store.js';
-import { setChartCursor } from './customCursor.js';
+import { setChartCursor, isOverUiOverlay } from './customCursor.js';
 
 const FIB_LEVELS = [
   { level: 0, color: '#787b86', fill: 'rgba(120, 123, 134, 0.08)' },
@@ -727,19 +727,7 @@ export class DrawingLayer {
   _handlePointerMove(e) {
     // If hovering over any floating UI popup/toolbar (and not actively dragging/drawing), show arrow cursor & hide chart crosshair
     if (!this.dragState && !this.draft && !this.marquee && !this.isPanning) {
-      const target = e.target;
-      if (
-        target &&
-        typeof target.closest === 'function' &&
-        (target.closest('.tool-flyout') ||
-          target.closest('.currency-popup') ||
-          target.closest('.drawing-prop-bar') ||
-          target.closest('.symbol-modal') ||
-          target.closest('.top-bar') ||
-          target.closest('.left-toolbar') ||
-          target.closest('.legend-ind') ||
-          target.closest('.legend-collapse-btn'))
-      ) {
+      if (isOverUiOverlay(e.target)) {
         if (this.pointerPos) {
           this.pointerPos = null;
           this.requestRender();

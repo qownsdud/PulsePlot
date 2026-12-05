@@ -56,7 +56,7 @@ function applyMode(mode, forceRefresh = false) {
   el.style.transform = `translate3d(${tx}px, ${ty}px, 0)`;
 }
 
-function isOverUiOverlay(target) {
+export function isOverUiOverlay(target) {
   if (!target || typeof target.closest !== 'function') return true;
   if (
     target.closest('.top-bar') ||
@@ -67,7 +67,8 @@ function isOverUiOverlay(target) {
     target.closest('.price-unit-badge') ||
     target.closest('.currency-popup') ||
     target.closest('.legend-ind') ||
-    target.closest('.legend-collapse-btn')
+    target.closest('.legend-collapse-btn') ||
+    target.closest('.update-toast')
   ) {
     return true;
   }
