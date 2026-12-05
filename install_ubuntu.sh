@@ -51,6 +51,7 @@ mkdir -p "$INSTALL_DIR/assets" "$INSTALL_DIR/src" "$INSTALL_DIR/vendor" "$BIN_DI
 cp -f "$SRC_DIR/app.py" "$INSTALL_DIR/"
 cp -f "$SRC_DIR/index.html" "$INSTALL_DIR/"
 cp -f "$SRC_DIR/styles.css" "$INSTALL_DIR/"
+cp -f "$SRC_DIR/VERSION" "$INSTALL_DIR/"
 cp -f "$SRC_DIR/requirements.txt" "$INSTALL_DIR/"
 [ -f "$SRC_DIR/THIRD_PARTY_LICENSES.txt" ] && cp -f "$SRC_DIR/THIRD_PARTY_LICENSES.txt" "$INSTALL_DIR/"
 cp -rf "$SRC_DIR/assets/." "$INSTALL_DIR/assets/"

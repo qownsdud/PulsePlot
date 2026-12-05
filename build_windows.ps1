@@ -16,6 +16,7 @@ python -m PyInstaller `
   --version-file "installer\windows\version_info.txt" `
   --add-data "index.html;." `
   --add-data "styles.css;." `
+  --add-data "VERSION;." `
   --add-data "THIRD_PARTY_LICENSES.txt;." `
   --add-data "assets;assets" `
   --add-data "src;src" `

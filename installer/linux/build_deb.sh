@@ -23,6 +23,7 @@ mkdir -p \
 cp "$ROOT_DIR/app.py" "$STAGE_DIR/opt/pulseplot/"
 cp "$ROOT_DIR/index.html" "$STAGE_DIR/opt/pulseplot/"
 cp "$ROOT_DIR/styles.css" "$STAGE_DIR/opt/pulseplot/"
+cp "$ROOT_DIR/VERSION" "$STAGE_DIR/opt/pulseplot/"
 cp "$ROOT_DIR/requirements.txt" "$STAGE_DIR/opt/pulseplot/"
 [ -f "$ROOT_DIR/THIRD_PARTY_LICENSES.txt" ] && cp "$ROOT_DIR/THIRD_PARTY_LICENSES.txt" "$STAGE_DIR/opt/pulseplot/"
 cp -r "$ROOT_DIR/assets/." "$STAGE_DIR/opt/pulseplot/assets/"

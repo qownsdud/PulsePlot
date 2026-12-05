@@ -47,6 +47,7 @@ if not exist "%INSTALL_DIR%" mkdir "%INSTALL_DIR%"
 copy /Y "%SRC_DIR%\app.py" "%INSTALL_DIR%\" >nul
 copy /Y "%SRC_DIR%\index.html" "%INSTALL_DIR%\" >nul
 copy /Y "%SRC_DIR%\styles.css" "%INSTALL_DIR%\" >nul
+copy /Y "%SRC_DIR%\VERSION" "%INSTALL_DIR%\" >nul
 copy /Y "%SRC_DIR%\requirements.txt" "%INSTALL_DIR%\" >nul
 if exist "%SRC_DIR%\THIRD_PARTY_LICENSES.txt" copy /Y "%SRC_DIR%\THIRD_PARTY_LICENSES.txt" "%INSTALL_DIR%\" >nul
 xcopy "%SRC_DIR%\assets\*" "%INSTALL_DIR%\assets\" /E /Y /Q >nul

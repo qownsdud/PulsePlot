@@ -215,7 +215,11 @@
         </div>
         <div class="about-body">
           <div class="about-section">
-            <div class="about-heading">PulsePlot</div>
+            <div class="about-heading-row">
+              <div class="about-heading">PulsePlot <span id="about-version" class="about-version">v1.0.0</span></div>
+              <button id="btn-check-updates" class="about-update-btn">Check for Updates</button>
+            </div>
+            <div id="about-update-status" class="about-update-status hidden"></div>
             <p class="about-text">High-performance multi-chart technical analysis desktop application with real-time WebSocket market data, split layouts, drawing tools, and local persistence.</p>
           </div>
           <div class="about-section">
@@ -241,6 +245,22 @@
             </p>
           </div>
         </div>
+      </div>
+    </div>
+
+    <!-- Auto-Update Notification Toast -->
+    <div id="update-toast" class="update-toast hidden" role="status" aria-live="polite">
+      <div class="update-toast-header">
+        <span id="update-toast-title" class="update-toast-title">Update Available</span>
+        <button id="update-toast-close" class="update-toast-close" title="Dismiss">✕</button>
+      </div>
+      <div id="update-toast-desc" class="update-toast-desc">A new version of PulsePlot is ready.</div>
+      <div id="update-progress-wrap" class="update-progress-wrap hidden">
+        <div id="update-progress-bar" class="update-progress-bar"></div>
+      </div>
+      <div id="update-toast-actions" class="update-toast-actions">
+        <button id="update-btn-later" class="update-btn-secondary">Later</button>
+        <button id="update-btn-now" class="update-btn-primary">Update Now</button>
       </div>
     </div>
 

@@ -1,24 +1,195 @@
 import ctypes
 import http.server
+import json
 import os
 import socket
 import socketserver
+import subprocess
 import sys
+import tempfile
 import threading
+import urllib.request
+import webbrowser
 import webview
 
 HOST = "127.0.0.1"
 DEFAULT_PORT = 8765
 WINDOW_TITLE = "PulsePlot"
+GITHUB_REPO = "qownsdud/PulsePlot"
 
 _lock_file_handle = None
 _window_icons = []
+_main_window = None
+_update_lock = threading.Lock()
+_update_state = {
+    "status": "idle",
+    "current_version": "1.0.0",
+    "latest_version": None,
+    "asset_name": None,
+    "download_url": None,
+    "release_url": f"https://github.com/{GITHUB_REPO}/releases/latest",
+    "progress": 0,
+    "error": None,
+}
 
 
 def get_resource_dir() -> str:
     if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS"):
         return sys._MEIPASS
     return os.path.dirname(os.path.abspath(__file__))
+
+
+def get_app_version() -> str:
+    version_path = os.path.join(get_resource_dir(), "VERSION")
+    try:
+        with open(version_path, "r", encoding="utf-8") as f:
+            v = f.read().strip().lstrip("vV")
+            if v:
+                return v
+    except Exception:
+        pass
+    return "1.0.0"
+
+
+def _parse_version(v: str) -> tuple:
+    parts = []
+    for token in (v or "").strip().lstrip("vV").split("."):
+        digits = "".join(ch for ch in token if ch.isdigit())
+        parts.append(int(digits) if digits else 0)
+    return tuple(parts) or (0,)
+
+
+def _set_update_state(**kwargs):
+    with _update_lock:
+        _update_state.update(kwargs)
+
+
+def _get_update_state() -> dict:
+    with _update_lock:
+        return dict(_update_state)
+
+
+def check_for_updates_worker():
+    current_ver = get_app_version()
+    _set_update_state(status="checking", current_version=current_ver, error=None)
+    try:
+        api_url = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
+        req = urllib.request.Request(
+            api_url,
+            headers={
+                "Accept": "application/vnd.github+json",
+                "User-Agent": f"PulsePlot/{current_ver}",
+            },
+        )
+        with urllib.request.urlopen(req, timeout=6) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+
+        tag_name = (data.get("tag_name") or "").strip()
+        latest_ver = tag_name.lstrip("vV")
+        release_url = data.get("html_url") or f"https://github.com/{GITHUB_REPO}/releases/latest"
+
+        if not latest_ver or _parse_version(latest_ver) <= _parse_version(current_ver):
+            _set_update_state(
+                status="up_to_date",
+                current_version=current_ver,
+                latest_version=latest_ver or current_ver,
+                release_url=release_url,
+            )
+            return
+
+        assets = data.get("assets") or []
+        chosen_asset = None
+        if sys.platform == "win32":
+            for a in assets:
+                if (a.get("name") or "").lower().endswith("-windows-setup.exe"):
+                    chosen_asset = a
+                    break
+        elif sys.platform.startswith("linux"):
+            for a in assets:
+                if (a.get("name") or "").lower().endswith("_amd64.deb"):
+                    chosen_asset = a
+                    break
+
+        _set_update_state(
+            status="available",
+            current_version=current_ver,
+            latest_version=latest_ver,
+            asset_name=chosen_asset.get("name") if chosen_asset else None,
+            download_url=chosen_asset.get("browser_download_url") if chosen_asset else None,
+            release_url=release_url,
+            progress=0,
+            error=None,
+        )
+    except Exception as exc:
+        _set_update_state(status="error", current_version=current_ver, error=str(exc))
+
+
+def start_check_updates():
+    state = _get_update_state()
+    if state["status"] in ("checking", "downloading", "installing"):
+        return
+    threading.Thread(target=check_for_updates_worker, daemon=True).start()
+
+
+def install_update_worker():
+    state = _get_update_state()
+    url = state.get("download_url")
+    asset_name = state.get("asset_name")
+    release_url = state.get("release_url")
+
+    if not url or not asset_name:
+        if release_url:
+            webbrowser.open(release_url)
+        _set_update_state(status="idle")
+        return
+
+    try:
+        _set_update_state(status="downloading", progress=0, error=None)
+        dest_path = os.path.join(tempfile.gettempdir(), asset_name)
+        req = urllib.request.Request(url, headers={"User-Agent": f"PulsePlot/{get_app_version()}"})
+        with urllib.request.urlopen(req, timeout=60) as resp:
+            total = int(resp.headers.get("Content-Length") or 0)
+            downloaded = 0
+            with open(dest_path, "wb") as out:
+                while True:
+                    chunk = resp.read(65536)
+                    if not chunk:
+                        break
+                    out.write(chunk)
+                    downloaded += len(chunk)
+                    if total > 0:
+                        pct = min(99, int((downloaded * 100) / total))
+                        _set_update_state(progress=pct)
+
+        _set_update_state(status="installing", progress=100)
+
+        if sys.platform == "win32":
+            subprocess.Popen(
+                [dest_path, "/SP-", "/SILENT", "/CLOSEAPPLICATIONS", "/RESTARTAPPLICATIONS"],
+                close_fds=True,
+            )
+            def _exit_soon():
+                try:
+                    if _main_window is not None:
+                        _main_window.destroy()
+                except Exception:
+                    pass
+                os._exit(0)
+            threading.Timer(0.6, _exit_soon).start()
+        elif sys.platform.startswith("linux") and asset_name.endswith(".deb"):
+            subprocess.Popen(["pkexec", "apt-get", "install", "-y", dest_path], close_fds=True)
+        else:
+            if release_url:
+                webbrowser.open(release_url)
+    except Exception as exc:
+        _set_update_state(status="error", error=str(exc))
+
+
+def start_install_update():
+    state = _get_update_state()
+    if state["status"] in ("downloading", "installing"):
+        return
+    threading.Thread(target=install_update_worker, daemon=True).start()
 
 
 def _try_acquire_lock(lock_path: str):
@@ -160,6 +331,22 @@ class DesktopApi:
     def set_theme(self, theme: str):
         apply_windows_titlebar_theme(theme)
 
+    def get_update_status(self):
+        return _get_update_state()
+
+    def check_updates(self):
+        start_check_updates()
+        return _get_update_state()
+
+    def start_update(self):
+        start_install_update()
+        return _get_update_state()
+
+    def open_release_page(self):
+        url = _get_update_state().get("release_url")
+        if url:
+            webbrowser.open(url)
+
 
 def apply_windows_icon():
     """Apply PulsePlot.ico to this window's native title bar and Windows taskbar button."""
@@ -297,6 +484,9 @@ def fit_window_to_screen_windows():
 
 
 def main():
+    global _main_window
+    _set_update_state(current_version=get_app_version())
+
     if sys.platform == "win32":
         try:
             ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("PulsePlot.Desktop.App")
@@ -339,10 +529,13 @@ def main():
         js_api=DesktopApi(),
     )
 
+    _main_window = window
+
     def on_shown():
         fit_window_to_screen_windows()
         apply_windows_titlebar_theme("dark")
         apply_windows_icon()
+        threading.Timer(1.5, start_check_updates).start()
 
     window.events.shown += on_shown
 

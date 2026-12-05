@@ -1042,8 +1042,131 @@ initTimeframeBar();
 initLayoutBar();
 initDrawingToolbar();
 initPropBar();
+initAutoUpdater();
 store.subscribe(syncUI);
 syncUI();
+
+function initAutoUpdater() {
+  const toastEl = document.getElementById('update-toast');
+  const toastTitleEl = document.getElementById('update-toast-title');
+  const toastDescEl = document.getElementById('update-toast-desc');
+  const toastCloseEl = document.getElementById('update-toast-close');
+  const progressWrapEl = document.getElementById('update-progress-wrap');
+  const progressBarEl = document.getElementById('update-progress-bar');
+  const actionsEl = document.getElementById('update-toast-actions');
+  const btnLaterEl = document.getElementById('update-btn-later');
+  const btnNowEl = document.getElementById('update-btn-now');
+  const aboutVersionEl = document.getElementById('about-version');
+  const btnCheckUpdatesEl = document.getElementById('btn-check-updates');
+  const aboutStatusEl = document.getElementById('about-update-status');
+
+  let dismissedVersion = null;
+  let pollTimer = null;
+
+  function renderUpdateState(state) {
+    if (!state) return;
+    if (aboutVersionEl && state.current_version) {
+      aboutVersionEl.textContent = `v${state.current_version}`;
+    }
+
+    if (aboutStatusEl && btnCheckUpdatesEl) {
+      if (state.status === 'checking') {
+        btnCheckUpdatesEl.disabled = true;
+        aboutStatusEl.classList.remove('hidden');
+        aboutStatusEl.textContent = 'Checking for updates...';
+      } else if (state.status === 'up_to_date') {
+        btnCheckUpdatesEl.disabled = false;
+        aboutStatusEl.classList.remove('hidden');
+        aboutStatusEl.textContent = `You are on the latest version (v${state.current_version}).`;
+      } else if (state.status === 'available') {
+        btnCheckUpdatesEl.disabled = false;
+        aboutStatusEl.classList.remove('hidden');
+        aboutStatusEl.textContent = `New version v${state.latest_version} is available!`;
+      } else if (state.status === 'downloading') {
+        btnCheckUpdatesEl.disabled = true;
+        aboutStatusEl.classList.remove('hidden');
+        aboutStatusEl.textContent = `Downloading v${state.latest_version}... ${state.progress || 0}%`;
+      } else if (state.status === 'installing') {
+        btnCheckUpdatesEl.disabled = true;
+        aboutStatusEl.classList.remove('hidden');
+        aboutStatusEl.textContent = 'Installing update and restarting...';
+      } else if (state.status === 'error') {
+        btnCheckUpdatesEl.disabled = false;
+      }
+    }
+
+    if (!toastEl) return;
+    if (state.status === 'available' && dismissedVersion !== state.latest_version) {
+      toastEl.classList.remove('hidden');
+      toastTitleEl.textContent = `PulsePlot v${state.latest_version} Available`;
+      toastDescEl.textContent = `Current: v${state.current_version}. Update now to install the latest release.`;
+      progressWrapEl.classList.add('hidden');
+      actionsEl.classList.remove('hidden');
+    } else if (state.status === 'downloading') {
+      toastEl.classList.remove('hidden');
+      toastTitleEl.textContent = `Updating to v${state.latest_version}...`;
+      toastDescEl.textContent = `Downloading installer (${state.progress || 0}%)`;
+      progressWrapEl.classList.remove('hidden');
+      progressBarEl.style.width = `${state.progress || 0}%`;
+      actionsEl.classList.add('hidden');
+    } else if (state.status === 'installing') {
+      toastEl.classList.remove('hidden');
+      toastTitleEl.textContent = 'Installing Update...';
+      toastDescEl.textContent = 'PulsePlot will restart automatically.';
+      progressWrapEl.classList.remove('hidden');
+      progressBarEl.style.width = '100%';
+      actionsEl.classList.add('hidden');
+    } else if (state.status === 'error' && !toastEl.classList.contains('hidden')) {
+      toastTitleEl.textContent = 'Update Failed';
+      toastDescEl.textContent = state.error || 'Could not complete update.';
+      progressWrapEl.classList.add('hidden');
+      actionsEl.classList.remove('hidden');
+    }
+  }
+
+  async function pollStatus() {
+    const api = window.pywebview?.api;
+    if (!api?.get_update_status) return;
+    try {
+      const state = await api.get_update_status();
+      renderUpdateState(state);
+      const fast = state.status === 'checking' || state.status === 'downloading' || state.status === 'installing';
+      clearTimeout(pollTimer);
+      if (fast || state.status === 'idle') {
+        pollTimer = setTimeout(pollStatus, fast ? 250 : 1200);
+      }
+    } catch {
+      // Ignore if running in plain browser without pywebview
+    }
+  }
+
+  const dismiss = () => {
+    toastEl?.classList.add('hidden');
+    window.pywebview?.api?.get_update_status?.().then((s) => {
+      if (s?.latest_version) dismissedVersion = s.latest_version;
+    }).catch(() => {});
+  };
+
+  toastCloseEl?.addEventListener('click', dismiss);
+  btnLaterEl?.addEventListener('click', dismiss);
+  btnNowEl?.addEventListener('click', async () => {
+    const api = window.pywebview?.api;
+    if (!api?.start_update) return;
+    await api.start_update();
+    pollStatus();
+  });
+
+  btnCheckUpdatesEl?.addEventListener('click', async () => {
+    const api = window.pywebview?.api;
+    if (!api?.check_updates) return;
+    dismissedVersion = null;
+    await api.check_updates();
+    pollStatus();
+  });
+
+  window.addEventListener('pywebviewready', () => setTimeout(pollStatus, 600));
+  if (window.pywebview?.api) setTimeout(pollStatus, 600);
+}
 
 setTimeout(() => {
   refreshFxRate();
