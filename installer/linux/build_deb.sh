@@ -36,6 +36,7 @@ cp "$ROOT_DIR/assets/pulseplot.png" "$STAGE_DIR/usr/share/icons/hicolor/512x512/
 # Launcher binary
 cat > "$STAGE_DIR/usr/bin/pulseplot" <<'EOF'
 #!/usr/bin/env bash
+export WEBKIT_DISABLE_DMABUF_RENDERER="${WEBKIT_DISABLE_DMABUF_RENDERER:-1}"
 exec /opt/pulseplot/.venv/bin/python /opt/pulseplot/app.py "$@"
 EOF
 chmod 0755 "$STAGE_DIR/usr/bin/pulseplot"

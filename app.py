@@ -10,6 +10,11 @@ import tempfile
 import threading
 import urllib.request
 import webbrowser
+
+if sys.platform.startswith("linux"):
+    # Avoid WebKitGTK 2.42+ DMA-BUF/GBM compositor freezes & SIGTRAP crashes (notably on NVIDIA GPUs)
+    os.environ.setdefault("WEBKIT_DISABLE_DMABUF_RENDERER", "1")
+
 import webview
 
 HOST = "127.0.0.1"
@@ -522,6 +527,58 @@ def fit_window_to_screen_windows():
         pass
 
 
+def _load_linux_icon_pixbufs():
+    """Load multi-size pixbufs (<=128px) so X11 _NET_WM_ICON never exceeds XMaxRequestSize."""
+    icon_path = os.path.join(get_resource_dir(), "assets", "pulseplot.png")
+    if not os.path.isfile(icon_path):
+        return []
+    try:
+        from gi.repository import GdkPixbuf
+        pixbufs = []
+        for size in (16, 32, 48, 64, 128):
+            pb = GdkPixbuf.Pixbuf.new_from_file_at_scale(icon_path, size, size, True)
+            if pb is not None:
+                pixbufs.append(pb)
+        return pixbufs
+    except Exception:
+        return []
+
+
+def configure_linux_desktop_identity():
+    """Set GLib/GDK/GTK app identity & icon so Ubuntu/GNOME docks group the window under PulsePlot."""
+    if not sys.platform.startswith("linux"):
+        return
+    try:
+        import gi
+        gi.require_version("Gdk", "3.0")
+        gi.require_version("Gtk", "3.0")
+        from gi.repository import GLib, Gdk, Gtk
+
+        GLib.set_prgname("pulseplot")
+        GLib.set_application_name(WINDOW_TITLE)
+        Gdk.set_program_class(WINDOW_TITLE)
+
+        pixbufs = _load_linux_icon_pixbufs()
+        if pixbufs:
+            Gtk.Window.set_default_icon_list(pixbufs)
+    except Exception:
+        pass
+
+
+def apply_linux_window_icon(window):
+    """Apply multi-size icon list directly to the GTK window for X11/GNOME dock & Alt-Tab."""
+    if not sys.platform.startswith("linux") or window is None:
+        return
+    try:
+        from gi.repository import GLib
+        pixbufs = _load_linux_icon_pixbufs()
+        native = getattr(window, "native", None)
+        if pixbufs and native is not None:
+            GLib.idle_add(native.set_icon_list, pixbufs)
+    except Exception:
+        pass
+
+
 def main():
     global _main_window
     _set_update_state(current_version=get_app_version())
@@ -531,6 +588,8 @@ def main():
             ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("PulsePlot.Desktop.App")
         except Exception:
             pass
+    elif sys.platform.startswith("linux"):
+        configure_linux_desktop_identity()
 
     port = pick_port(HOST, DEFAULT_PORT)
     server = ThreadingHTTPServer((HOST, port), ChartRequestHandler)
@@ -587,6 +646,7 @@ def main():
         fit_window_to_screen_windows()
         apply_windows_titlebar_theme(_current_theme)
         apply_windows_icon()
+        apply_linux_window_icon(window)
         threading.Timer(1.5, start_check_updates).start()
 
     window.events.shown += on_shown

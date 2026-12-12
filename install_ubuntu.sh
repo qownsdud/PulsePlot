@@ -70,6 +70,7 @@ fi
 echo "[4/4] Creating desktop launcher..."
 cat > "$BIN_DIR/pulseplot" <<EOF
 #!/usr/bin/env bash
+export WEBKIT_DISABLE_DMABUF_RENDERER="\${WEBKIT_DISABLE_DMABUF_RENDERER:-1}"
 exec "$INSTALL_DIR/.venv/bin/python" "$INSTALL_DIR/app.py" "\$@"
 EOF
 chmod +x "$BIN_DIR/pulseplot"
@@ -84,6 +85,7 @@ Exec=$BIN_DIR/pulseplot
 Icon=$INSTALL_DIR/assets/pulseplot.png
 Terminal=false
 Categories=Finance;Utility;
+StartupWMClass=PulsePlot
 EOF
 chmod +x "$DESKTOP_ENTRY"
 
